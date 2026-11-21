@@ -37,33 +37,36 @@ async function runQualityTest() {
     // 2. Ingresar credenciales
     console.log("🔑 Ingresando credenciales del administrador semilla...");
     await driver.findElement(By.css('input[type="email"]')).sendKeys('admin@novapalma.com');
-    await driver.findElement(By.css('input[type="password"]')).sendKeys('admin123');
+    await driver.findElement(By.css('input[type="password"]')).sendKeys(process.env.ADMIN_PASSWORD || 'AdminNovapalma2026!');
     
     // Hacer click en el botón de submit
     const submitBtn = await driver.findElement(By.css('button[type="submit"]'));
     await submitBtn.click();
     console.log("📡 Petición de autenticación enviada al Backend.");
 
-    // 3. Esperar redirección al Dashboard
+    // 3. Esperar redirección al Dashboard (salir de /login)
     console.log("🔄 Esperando redirección al Dashboard principal...");
-    await driver.wait(until.urlContains('/'), 5000);
+    await driver.wait(async () => {
+      const url = await driver.getCurrentUrl();
+      return !url.includes('/login');
+    }, 8000);
     console.log("🔓 ¡Autenticación exitosa! Acceso concedido al panel.");
 
     // 4. Validar Carga de Métricas Dinámicas de la Base de Datos
     console.log("📊 Auditando la carga de métricas en tiempo real...");
     
     // Esperar a que las tarjetas de métricas estén localizadas en el DOM
-    await driver.wait(until.elementsLocated(By.css('.card h2')), 6000);
+    await driver.wait(until.elementsLocated(By.css('.card h2, .kpi-card h3')), 6000);
 
     // Esperar a que las 4 tarjetas de métricas no tengan el estado de carga '...'
     await driver.wait(async () => {
-      const cards = await driver.findElements(By.css('.card h2'));
+      const cards = await driver.findElements(By.css('.card h2, .kpi-card h3'));
       if (cards.length < 4) return false;
       const texts = await Promise.all(cards.map(c => c.getText()));
       return !texts.includes('...');
     }, 6000);
 
-    const metrics = await driver.findElements(By.css('.card h2'));
+    const metrics = await driver.findElements(By.css('.card h2, .kpi-card h3'));
     
     if (metrics.length >= 4) {
       const billingText = await metrics[3].getText();
