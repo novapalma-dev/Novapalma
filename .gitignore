@@ -8,6 +8,7 @@ dist/
 .aider*
 implementacion_online.md
 graphify-out
+/reportes/
 
 # Document extraction assets
 extracted_text.txt
