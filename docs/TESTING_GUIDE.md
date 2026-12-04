@@ -7,24 +7,22 @@ Este documento describe la suite de pruebas automatizadas y herramientas de cont
 
 ### 1. Pruebas de Integración y E2E (Selenium WebDriver)
 
-El proyecto cuenta con una prueba de integración interactiva y de extremo a extremo (E2E) mediante Selenium WebDriver.
+`./run-tests.sh e2e` ejecuta `tests/test-quality.js` con Selenium y Chrome contra la aplicación local. El flujo cubre el inicio de sesión y el panel, sin crear ni modificar viajes.
 
-*   **Archivo:** `tests/test-quality.js`
-*   **Tecnologías:** `selenium-webdriver` + Chrome Headless.
-*   **Propósito:** Validar el ciclo completo del usuario sin intervención humana.
+1. Abre `http://localhost:5173/login`, envía el formulario y comprueba la navegación a `/` y la cookie de sesión `token` con `HttpOnly`.
+2. Comprueba las respuestas HTTP 200 observadas por Chrome para el inicio de sesión, viajes y conductores.
+3. Compara las cuatro tarjetas visibles con la respuesta de viajes. Comprueba el tonelaje total, los viajes completados, el tonelaje por viaje y el valor total del flete.
+4. Termina con código 1 si falla una comprobación. Las transacciones y la auditoría se prueban con `./run-tests.sh integration:db`.
 
-#### Cobertura del Flujo E2E:
-1.  **Transporte seguro:** Conecta con la interfaz visual del cliente en `http://localhost:5173/login`.
-2.  **Autenticación:** Rellena de forma automatizada las credenciales del Administrador Semilla (`admin@novapalma.com` / `admin123`).
-3.  **Autorización & Redirección:** Simula el clic de envío, detecta la respuesta de cookies seguras HttpOnly y espera la redirección del navegador al panel principal `/`.
-4.  **Carga de Métricas Dinámicas:** Valida que las cuatro tarjetas principales de estadísticas (Viajes del mes, Vehículos Activos, Conductores Activos y Facturación Consolidada) se carguen dinámicamente desde la base de datos a través de las APIs del servidor, descartando estados de carga pendientes (`...`).
-5.  **Informe de Salud:** Emite un reporte consolidado en consola con el estado técnico de los endpoints.
+Levanta el frontend y el backend locales con PostgreSQL, e instala las dependencias de la raíz con `npm ci`. El comando pide la contraseña sin mostrarla en una terminal interactiva. Para una ejecución no interactiva, proporciona `ADMIN_PASSWORD` en el entorno. El correo predeterminado es `admin@novapalma.com` y se puede cambiar con `ADMIN_EMAIL`.
 
-#### Ejecución:
-Para ejecutar la prueba de calidad (asegúrate de tener levantado el entorno con Docker o de forma local):
 ```bash
-node tests/test-quality.js
+./run-tests.sh e2e
+./run-tests.sh e2e --headed
+./run-tests.sh e2e --headed --screenshot /tmp/novapalma-e2e.png
 ```
+
+Chrome se ejecuta sin ventana por defecto. `--headed` abre una ventana en una sesión gráfica y `--screenshot` guarda el panel al final de un flujo exitoso, en cualquiera de los dos modos.
 
 ---
 

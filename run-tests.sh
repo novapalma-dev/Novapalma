@@ -36,7 +36,12 @@ case "$MODE" in
     ;;
   e2e)
     echo "🌐 Ejecutando Pruebas E2E (Selenium WebDriver)..."
-    node "$ROOT_DIR/tests/test-quality.js"
+    if [[ -z "${ADMIN_PASSWORD:-}" && -t 0 ]]; then
+      read -rs -p 'Contraseña de la cuenta E2E: ' ADMIN_PASSWORD
+      printf '\n'
+      export ADMIN_PASSWORD
+    fi
+    node "$ROOT_DIR/tests/test-quality.js" "${@:2}"
     ;;
   all)
     echo "🚀 Ejecutando Pirámide Completa (Unitarias + Integración + Coverage)..."
@@ -45,6 +50,7 @@ case "$MODE" in
     ;;
   *)
     echo "Uso: ./run-tests.sh [unit | integration | integration:db | cov | e2e | all]"
+    echo "     ./run-tests.sh e2e [--headed] [--screenshot ARCHIVO.png]"
     exit 1
     ;;
 esac

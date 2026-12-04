@@ -1,97 +1,125 @@
-import { Builder, By, until } from 'selenium-webdriver';
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { parseArgs } from 'node:util';
+import { Builder, By, Key, until } from 'selenium-webdriver';
 import chrome from 'selenium-webdriver/chrome.js';
 
-/**
- * 🧪 SCRIPT DE PRUEBA DE CALIDAD Y E2E — NOVAPALMA LOGÍSTICA
- * 
- * Este script automatiza las pruebas de calidad sobre el entorno local:
- * 1. Abre el navegador en modo headless (para CI/CD).
- * 2. Navega al login en http://localhost:5173/login.
- * 3. Ingresa las credenciales de administrador (admin@novapalma.com / admin123).
- * 4. Valida el ingreso y la redirección al Dashboard.
- * 5. Verifica que las métricas reales del Dashboard se carguen de base de datos.
- * 6. Captura y reporta cualquier desconexión o fallo en el servidor.
- */
-async function runQualityTest() {
-  console.log("🚀 Iniciando Auditoría de Calidad E2E con Selenium...");
-  
-  const options = new chrome.Options();
-  options.addArguments('--headless'); // Comentar esta línea si quieres ver el navegador físico en acción
-  options.addArguments('--no-sandbox');
-  options.addArguments('--disable-dev-shm-usage');
+const baseUrl = 'http://localhost:5173';
+const timeout = 10000;
+const apiPaths = ['/api/auth/login', '/api/viajes', '/api/conductores'];
 
-  const driver = await new Builder()
-    .forBrowser('chrome')
-    .setChromeOptions(options)
-    .build();
+async function waitForApiResponses(driver) {
+  const responses = new Map();
+  const pending = new Map();
 
-  try {
-    // 1. Navegar al Login
-    console.log("🌐 Conectando a la interfaz de Novapalma (http://localhost:5173/login)...");
-    await driver.get('http://localhost:5173/login');
+  await driver.wait(async () => {
+    for (const { message } of await driver.manage().logs().get('performance')) {
+      const { method, params } = JSON.parse(message).message;
+      if (method === 'Network.responseReceived' && ['XHR', 'Fetch'].includes(params.type)) {
+        const { pathname, search } = new URL(params.response.url);
+        if (search || !apiPaths.includes(pathname)) continue;
 
-    // Esperar a que el formulario de login esté visible
-    await driver.wait(until.elementLocated(By.css('input[type="email"]')), 5000);
-    console.log("✅ Interfaz visual cargada satisfactoriamente.");
+        assert.equal(params.response.status, 200, `Respuesta HTTP ${params.response.status} en ${pathname}`);
+        pending.set(params.requestId, pathname);
+      }
 
-    // 2. Ingresar credenciales
-    console.log("🔑 Ingresando credenciales del administrador semilla...");
-    await driver.findElement(By.css('input[type="email"]')).sendKeys('admin@novapalma.com');
-    await driver.findElement(By.css('input[type="password"]')).sendKeys(process.env.ADMIN_PASSWORD || 'AdminNovapalma2026!');
-    
-    // Hacer click en el botón de submit
-    const submitBtn = await driver.findElement(By.css('button[type="submit"]'));
-    await submitBtn.click();
-    console.log("📡 Petición de autenticación enviada al Backend.");
-
-    // 3. Esperar redirección al Dashboard (salir de /login)
-    console.log("🔄 Esperando redirección al Dashboard principal...");
-    await driver.wait(async () => {
-      const url = await driver.getCurrentUrl();
-      return !url.includes('/login');
-    }, 8000);
-    console.log("🔓 ¡Autenticación exitosa! Acceso concedido al panel.");
-
-    // 4. Validar Carga de Métricas Dinámicas de la Base de Datos
-    console.log("📊 Auditando la carga de métricas en tiempo real...");
-    
-    // Esperar a que las tarjetas de métricas estén localizadas en el DOM
-    await driver.wait(until.elementsLocated(By.css('.card h2, .kpi-card h3')), 6000);
-
-    // Esperar a que las 4 tarjetas de métricas no tengan el estado de carga '...'
-    await driver.wait(async () => {
-      const cards = await driver.findElements(By.css('.card h2, .kpi-card h3'));
-      if (cards.length < 4) return false;
-      const texts = await Promise.all(cards.map(c => c.getText()));
-      return !texts.includes('...');
-    }, 6000);
-
-    const metrics = await driver.findElements(By.css('.card h2, .kpi-card h3'));
-    
-    if (metrics.length >= 4) {
-      const billingText = await metrics[3].getText();
-      console.log("--------------------------------------------------");
-      console.log("🛡️ INFORME DE SALUD Y CONTROL DE CALIDAD:");
-      console.log(`  - Conexión con Backend: ESTABLE (200 OK)`);
-      console.log(`  - Trazabilidad y ACID: OPERATIVA`);
-      console.log(`  - Facturación Mensual Cargada: ${billingText}`);
-      console.log("--------------------------------------------------");
-      console.log("🎯 ¡Prueba de calidad finalizada con 100% de éxito!");
-    } else {
-      console.log(`⚠️ Advertencia: Se detectaron solo ${metrics.length} tarjetas de métricas en el DOM.`);
+      if (method === 'Network.loadingFinished' && pending.has(params.requestId)) {
+        responses.set(pending.get(params.requestId), params.requestId);
+        pending.delete(params.requestId);
+      }
     }
 
-  } catch (error) {
-    console.error("\n💥 DETECCIÓN DE FALLO EN PRUEBA DE FUEGO (Culpable / Causa Raíz):");
-    if (error.message.includes("Connection refused") || error.message.includes("Reached error page")) {
-      console.error("  🔴 Causa Raíz: ¡El Servidor se ha caído o no está encendido!");
-      console.error("  🔴 Solución: Asegúrate de tener encendido el Backend en el puerto 3001 e inyectado el Pool PG.");
-    } else {
-      console.error("  🔴 Error de Selenium:", error.message);
+    return apiPaths.every(path => responses.has(path));
+  }, timeout, () => `Faltan respuestas de la API: ${apiPaths.filter(path => !responses.has(path)).join(', ')}`);
+
+  return responses;
+}
+
+async function checkDashboard(driver, requestId) {
+  const { body, base64Encoded } = await driver.sendAndGetDevToolsCommand(
+    'Network.getResponseBody', { requestId }
+  );
+  const trips = JSON.parse(base64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body);
+  assert.ok(Array.isArray(trips), 'La respuesta de viajes debe ser una lista.');
+
+  const tons = trips.reduce((total, trip) => total + Number(trip.tonelaje), 0);
+  const billing = trips.reduce((total, trip) => total + Number(trip.valorPago), 0);
+  assert.ok(Number.isFinite(tons) && Number.isFinite(billing), 'La API devolvió valores inválidos para los indicadores.');
+
+  const expected = await driver.executeScript((tons, count, billing) => ({
+    'total tonelaje': `${tons.toLocaleString(undefined, { maximumFractionDigits: 1 })} Ton`,
+    'viajes completados': String(count),
+    'eficiencia de carga': `${(count ? tons / count : 0).toFixed(1)} Ton/viaje`,
+    'valor total flete': `$${billing.toLocaleString()}`
+  }), tons, trips.length, billing);
+
+  const loading = By.xpath("//*[text()='Cargando ranking...']");
+  await driver.wait(async () => (await driver.findElements(loading)).length === 0,
+    timeout, 'El panel sigue cargando las métricas.');
+  const cards = await driver.findElements(By.css('.kpi-card'));
+  assert.equal(cards.length, Object.keys(expected).length, 'Número incorrecto de indicadores del panel.');
+
+  const seen = new Set();
+  for (const card of cards) {
+    assert.ok(await card.isDisplayed(), 'Hay un indicador oculto.');
+    const label = (await card.findElement(By.css('.text-uppercase')).getText()).toLowerCase();
+    const value = await card.findElement(By.css('h3')).getText();
+    assert.ok(Object.hasOwn(expected, label) && !seen.has(label), `Indicador inesperado o duplicado: ${label}`);
+    assert.equal(value, expected[label], `El indicador «${label}» no coincide con la respuesta de viajes.`);
+    seen.add(label);
+  }
+}
+
+async function runQualityTest() {
+  const { values } = parseArgs({ options: {
+    headed: { type: 'boolean' },
+    screenshot: { type: 'string' }
+  } });
+  const { ADMIN_EMAIL = 'admin@novapalma.com', ADMIN_PASSWORD } = process.env;
+  assert.ok(ADMIN_PASSWORD, 'Configura ADMIN_PASSWORD con la contraseña de la cuenta de pruebas.');
+
+  const options = new chrome.Options()
+    .addArguments('--disable-dev-shm-usage', '--window-size=1440,1000')
+    .setLoggingPrefs({ performance: 'ALL' });
+  if (!values.headed) options.addArguments('--headless');
+
+  const driver = await new Builder().forBrowser('chrome').setChromeOptions(options).build();
+  try {
+    await driver.manage().setTimeouts({ pageLoad: 20000 });
+    await driver.sendDevToolsCommand('Network.enable');
+    console.log(`Abriendo Novapalma en Chrome ${values.headed ? 'visible' : 'sin ventana'}.`);
+
+    await driver.get(`${baseUrl}/login`);
+    const email = await driver.wait(until.elementLocated(By.css('input[type="email"]')), timeout);
+    await driver.wait(until.elementIsVisible(email), timeout);
+    await email.sendKeys(ADMIN_EMAIL);
+    await driver.findElement(By.css('input[type="password"]')).sendKeys(ADMIN_PASSWORD, Key.ENTER);
+
+    await driver.wait(async () => {
+      const error = await driver.findElements(By.css('.alert-danger'));
+      if (error.length) throw new Error(`Inicio de sesión rechazado: ${await error[0].getText()}`);
+      const { origin, pathname } = new URL(await driver.getCurrentUrl());
+      return origin === baseUrl && pathname === '/';
+    }, timeout, 'El inicio de sesión no llevó al panel principal.');
+
+    const cookie = await driver.manage().getCookie('token');
+    assert.ok(cookie?.httpOnly, 'La cookie de sesión token debe estar presente y ser HttpOnly.');
+    console.log('Inicio de sesión, redirección al panel y cookie HttpOnly verificados.');
+
+    const responses = await waitForApiResponses(driver);
+    await checkDashboard(driver, responses.get('/api/viajes'));
+    console.log('La API respondió con HTTP 200 y los cuatro indicadores coinciden con los datos de viajes.');
+
+    if (values.screenshot) {
+      await writeFile(values.screenshot, await driver.takeScreenshot(), 'base64');
+      console.log(`Captura del panel guardada en ${values.screenshot}`);
     }
   } finally {
     await driver.quit();
   }
 }
 
-runQualityTest();
+runQualityTest().catch(error => {
+  console.error(`Falló la prueba E2E: ${error.message}`);
+  process.exitCode = 1;
+});

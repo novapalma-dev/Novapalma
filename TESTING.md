@@ -58,9 +58,14 @@ npm --prefix client install
 # Ejecutar suite completa con Code Coverage (Quality Gate >= 60%) y generar HTML
 ./run-tests.sh cov
 
-# Ejecutar prueba E2E en navegador con Selenium (requiere backend y frontend levantados)
+# Ejecutar la prueba E2E de inicio de sesión y del panel con el entorno local activo
 ./run-tests.sh e2e
+
+# Ver el flujo en Chrome y guardar una captura al finalizar
+./run-tests.sh e2e --headed --screenshot /tmp/novapalma-e2e.png
 ```
+
+La prueba E2E pide la contraseña en una terminal interactiva o lee `ADMIN_PASSWORD` del entorno. Consulta la [guía E2E](docs/TESTING_GUIDE.md#1-pruebas-de-integración-y-e2e-selenium-webdriver) para conocer las aserciones y los requisitos.
 
 ### Reportes visuales HTML de cobertura
 Tras ejecutar `./run-tests.sh cov`, se generan automáticamente:
