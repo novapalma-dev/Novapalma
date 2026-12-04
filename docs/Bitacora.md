@@ -21,6 +21,10 @@
 
 ## Sesiones Recientes
 
+* **Diciembre 2026 — Rendimiento en la nube:** Render y Supabase de pruebas ejecutaron el registro y la consulta del tiquete 988307555, con un pago al conductor de $80.000. La corrida de carga alcanzó 15 usuarios, 1,96 solicitudes/s y 0 errores HTTP en 461 peticiones. El p95 fue 408,96 ms para las consultas y 439,88 ms para los registros. El estrés alcanzó 25 usuarios, 2,56 solicitudes/s en toda la corrida y 3,68 en la ventana estable del pico, con 0 errores HTTP en 1022 peticiones. El p95 global fue 429,82 ms y no se observó un punto de quiebre en el rango probado. Los comandos `./prueba-carga.sh`, `./prueba-estres.sh` y `./prueba-carga.sh demo` guardan evidencia de k6. La presentación incluye ambos resultados.
+
+  * Los HTML y CSV de ambas corridas se conservan en `reportes/`. Los scripts guardan ahí las corridas nuevas. Agregar `--live` habilita el panel de k6 en el puerto local 5665.
+* **Noviembre 2026 — Verificación E2E local con Chrome:** El flujo de Selenium valida el inicio de sesión, la cookie `HttpOnly`, las respuestas HTTP y los cuatro indicadores del panel contra los datos de viajes. Los fallos devuelven código 1 y el comando admite ventana visible y captura del panel. La contraseña se lee del entorno o se solicita en la terminal.
 * **Noviembre 2026 — Suite de Pruebas Automatizadas, Design for Testability y Quality Gate (Coverage ≥ 60%):**
   * **Design for Testability:** Extracción de lógica pura a `server/src/utils/tripCalculations.js`, `financeCalculations.js` y `dateRange.js` (Backend) y `client/src/utils/tripFormUtils.js` y `financeUtils.js` (Frontend). Bypass de `express-rate-limit` en `NODE_ENV === 'test'`.
   * **Pirámide de Pruebas (Vitest + Supertest):** 64 pruebas unitarias Backend (puras, 6 esquemas Zod, middlewares y servicios core con Mocks Stub + Spy sobre `prisma`/`tx` y `auditService.logAudit`), 11 pruebas unitarias Frontend, 10 pruebas de integración HTTP (`http-routes.test.js`) y suite de integración contra PostgreSQL real (`db.integration.test.js`).
