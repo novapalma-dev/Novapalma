@@ -77,7 +77,7 @@ Esta opción levanta automáticamente la base de datos PostgreSQL, el servidor b
 cd server
 npm install
 npx prisma generate
-npx prisma migrate dev --name init
+npx prisma migrate deploy
 npm run seed
 
 # Cliente
