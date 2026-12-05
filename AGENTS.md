@@ -2,7 +2,7 @@
 
 ## Memoria y Documentación Técnica
 * La documentación destilada, arquitectura técnica y bitácora residen en el repositorio local:
-  * Bitácora y estado actual: `docs/Bitacora.md` (o en la Bóveda de Obsidian en `~/Vault/Novapalma/Bitacora.md`)
+  * Bitácora y estado actual: `docs/Bitacora.md` y su contraparte en Obsidian, `~/Vault/Novapalma/Bitacora.md`.
   * Visión general y stack: `docs/Overview.md`
   * Diccionario de datos y modelos: `docs/DATA_DICTIONARY.md`
   * Métodos y clases: `docs/METODOS_Y_CLASES.md`
@@ -11,7 +11,7 @@
 
 ## Directrices de Eficiencia de Tokens
 1. **Consulta primero la documentación:** Antes de inspeccionar archivos fuente o base de datos a ciegas, consulta `docs/Overview.md` o `docs/Bitacora.md` para entender el modelo de datos PERN y el estado actual. Esto ahorra hasta un 95% de tokens en cada sesión.
-2. **Actualización de bitácora:** Al finalizar un cambio significativo o hito de desarrollo, actualiza la sección de sesiones recientes en `docs/Bitacora.md`.
+2. **Actualización de bitácoras:** Al finalizar un cambio significativo o hito de desarrollo, registra el resultado en la sección de sesiones recientes de `docs/Bitacora.md` y de `~/Vault/Novapalma/Bitacora.md`. Actualiza también las notas de Obsidian afectadas por el cambio.
 
 ## Estilo de Desarrollo
 * Mantener la integridad transaccional ACID en viajes y pesajes.
