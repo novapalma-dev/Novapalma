@@ -26,9 +26,40 @@ const profiles = {
     { target: 15, duration: '75s' },
     { target: 0, duration: '15s' },
   ],
+  quiebre: [
+    { target: 25, duration: '20s' },
+    { target: 25, duration: '40s' },
+    { target: 35, duration: '10s' },
+    { target: 35, duration: '40s' },
+    { target: 45, duration: '10s' },
+    { target: 45, duration: '40s' },
+    { target: 55, duration: '10s' },
+    { target: 55, duration: '40s' },
+    { target: 0, duration: '20s' },
+  ],
 };
 
-if (!Object.hasOwn(profiles, mode)) throw new Error('Usa carga, estres o demo en PRUEBA_MODO.');
+if (!Object.hasOwn(profiles, mode)) throw new Error('Usa carga, estres, quiebre o demo en PRUEBA_MODO.');
+
+const thresholds = {
+  carga: {
+    'http_req_duration{operacion:consulta}': ['p(95)<500'],
+    'http_req_duration{operacion:registro}': ['p(95)<500'],
+    'checks{operacion:consulta}': ['rate>0.99'],
+    'checks{operacion:registro}': ['rate>0.99'],
+  },
+  quiebre: {
+    'http_req_failed{scenario:viajes}': [
+      { threshold: 'rate<0.05', abortOnFail: true, delayAbortEval: '30s' },
+    ],
+    'http_req_duration{scenario:viajes}': [
+      { threshold: 'p(95)<1500', abortOnFail: true, delayAbortEval: '30s' },
+    ],
+    'checks{scenario:viajes}': [
+      { threshold: 'rate>0.95', abortOnFail: true, delayAbortEval: '30s' },
+    ],
+  },
+};
 
 export const options = {
   maxRedirects: 0,
@@ -38,12 +69,7 @@ export const options = {
   scenarios: {
     viajes: { executor: 'ramping-vus', startVUs: 0, stages: profiles[mode] },
   },
-  thresholds: mode === 'carga' ? {
-    'http_req_duration{operacion:consulta}': ['p(95)<500'],
-    'http_req_duration{operacion:registro}': ['p(95)<500'],
-    'checks{operacion:consulta}': ['rate>0.99'],
-    'checks{operacion:registro}': ['rate>0.99'],
-  } : {},
+  thresholds: thresholds[mode] ?? {},
 };
 
 function request(method, path, operation, data, token) {

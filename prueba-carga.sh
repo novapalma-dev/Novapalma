@@ -4,7 +4,7 @@ set -euo pipefail
 root_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 modo=carga
 case "${1:-}" in
-  carga|estres|demo) modo="$1"; shift ;;
+  carga|estres|quiebre|demo) modo="$1"; shift ;;
 esac
 
 dashboard_port=-1
@@ -12,7 +12,7 @@ case "${1:-}" in
   --live) dashboard_port=5665; shift ;;
 esac
 if (( $# != 0 )); then
-  echo 'Uso: ./prueba-carga.sh [carga|estres|demo] [--live]' >&2
+  echo 'Uso: ./prueba-carga.sh [carga|estres|quiebre|demo] [--live]' >&2
   exit 2
 fi
 
